@@ -83,3 +83,10 @@ CREATE TABLE recurring_expense_logs (
                                         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                         CONSTRAINT uk_recurring_expense_logs UNIQUE (recurring_expense_id, billing_year, billing_month)
 );
+
+CREATE TABLE microsoft_tokens (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    refresh_token TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

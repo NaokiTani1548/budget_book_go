@@ -44,6 +44,13 @@ type Income struct {
 	UpdatedAt   pgtype.Timestamp `json:"updated_at"`
 }
 
+type MicrosoftToken struct {
+	UserID       pgtype.UUID      `json:"user_id"`
+	RefreshToken string           `json:"refresh_token"`
+	CreatedAt    pgtype.Timestamp `json:"created_at"`
+	UpdatedAt    pgtype.Timestamp `json:"updated_at"`
+}
+
 type RecurringExpense struct {
 	ID            pgtype.UUID      `json:"id"`
 	UserID        pgtype.UUID      `json:"user_id"`

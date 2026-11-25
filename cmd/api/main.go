@@ -11,6 +11,7 @@ import (
 	usecasesummary "budget-book-go/internal/application/usecase/summary"
 	usecaseauth "budget-book-go/internal/application/usecase/auth"
 	usecaseocr "budget-book-go/internal/application/usecase/ocr"
+	usecasemail "budget-book-go/internal/application/usecase/mail"
 	"budget-book-go/internal/infrastructure/config"
 	"budget-book-go/internal/infrastructure/persistence/postgres"
 	"budget-book-go/internal/presentation/handler"
@@ -43,6 +44,7 @@ func main() {
 	summaryRepo := postgres.NewSummaryRepository(db)
 	recurringRepo := postgres.NewRecurringExpenseRepository(db)
 	userRepo := postgres.NewUserRepository(db)
+	microsoftTokenRepo := postgres.NewMicrosoftTokenRepository(db)
 
 	// UseCase
 	createExpenseUC := usecaseexpense.NewCreateExpenseUseCase(expenseRepo)
@@ -66,6 +68,9 @@ func main() {
 	googleAuthUC := usecaseauth.NewGoogleAuthUseCase(userRepo, oauthConfig, jwtSecret)
 	geminiKey := config.GetGeminiAPIKey()
     analyzeReceiptUC := usecaseocr.NewAnalyzeReceiptUseCase(geminiKey)
+	microsoftOAuthConfig := config.NewMicrosoftOAuthConfig()
+	microsoftLinkUC := usecasemail.NewMicrosoftLinkUseCase(microsoftTokenRepo, microsoftOAuthConfig, jwtSecret)
+	fetchSMBCUsagesUC := usecasemail.NewFetchSMBCUsagesUseCase(microsoftTokenRepo, microsoftOAuthConfig, config.GetSMBCSenderAddress())
 
 
 
@@ -99,6 +104,7 @@ func main() {
 	)
     authHandler := handler.NewAuthHandler(googleAuthUC)
     ocrHandler := handler.NewOCRHandler(analyzeReceiptUC)
+	mailHandler := handler.NewMailHandler(microsoftLinkUC, fetchSMBCUsagesUC)
 
 	// Router
 	r := gin.Default()
@@ -117,6 +123,7 @@ api := r.Group("/api")
 	{
 		auth.GET("/google/url", authHandler.GetGoogleAuthURL)
 		auth.GET("/google/callback", authHandler.GoogleCallback)
+		auth.GET("/microsoft/callback", mailHandler.MicrosoftCallback)
 	}
 
 	// 認証必要（JWTミドルウェア適用）
@@ -171,6 +178,8 @@ api := r.Group("/api")
         {
             ocrGroup.POST("/analyze", ocrHandler.Analyze)
         }
+		protected.GET("/microsoft/auth/url", mailHandler.GetMicrosoftAuthURL)
+		protected.GET("/mail/smbc-usages", mailHandler.GetSMBCUsages)
 	}
 }
 
