@@ -18,8 +18,3 @@ func NewMicrosoftOAuthConfig() *oauth2.Config {
 		Endpoint: microsoft.AzureADEndpoint("consumers"),
 	}
 }
-
-// GetSMBCSenderAddress 三井住友カード「ご利用のお知らせ」メールの送信元アドレス
-func GetSMBCSenderAddress() string {
-	return getEnv("SMBC_SENDER_ADDRESS", "statement@vpass.ne.jp")
-}

@@ -70,35 +70,67 @@ func (h *MailHandler) GetSMBCUsages(c *gin.Context) {
 		return
 	}
 
-	start, err := time.Parse("2006-01-02", c.Query("start"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "startの形式が不正です（例: 2026-11-01）"})
-		return
-	}
-	end, err := time.Parse("2006-01-02", c.Query("end"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "endの形式が不正です（例: 2026-11-30）"})
-		return
-	}
-	if end.Before(start) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "endはstart以降の日付を指定してください"})
-		return
-	}
-	if end.Sub(start) > maxMailRangeDays*24*time.Hour {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "期間は366日以内で指定してください"})
+	start, end, ok := parseMailRange(c)
+	if !ok {
 		return
 	}
 
 	result, err := h.fetchUC.Execute(c.Request.Context(), userID, start, end)
 	if err != nil {
-		if errors.Is(err, usecasemail.ErrMicrosoftNotLinked) {
-			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "MICROSOFT_NOT_LINKED"})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		respondMailError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+// GET /api/mail/smbc-usages/debug?start=2026-11-01&end=2026-11-30  (要JWT)
+// 一時的な確認用: パーサーに渡している本文と解析件数を返す
+func (h *MailHandler) DebugSMBCUsages(c *gin.Context) {
+	userID, err := extractUserID(c)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "ユーザーIDが取得できません"})
+		return
+	}
+	start, end, ok := parseMailRange(c)
+	if !ok {
+		return
+	}
+	result, err := h.fetchUC.Debug(c.Request.Context(), userID, start, end)
+	if err != nil {
+		respondMailError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"mails": result})
+}
+
+func parseMailRange(c *gin.Context) (time.Time, time.Time, bool) {
+	start, err := time.Parse("2006-01-02", c.Query("start"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "startの形式が不正です（例: 2026-11-01）"})
+		return time.Time{}, time.Time{}, false
+	}
+	end, err := time.Parse("2006-01-02", c.Query("end"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "endの形式が不正です（例: 2026-11-30）"})
+		return time.Time{}, time.Time{}, false
+	}
+	if end.Before(start) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "endはstart以降の日付を指定してください"})
+		return time.Time{}, time.Time{}, false
+	}
+	if end.Sub(start) > maxMailRangeDays*24*time.Hour {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "期間は366日以内で指定してください"})
+		return time.Time{}, time.Time{}, false
+	}
+	return start, end, true
+}
+
+func respondMailError(c *gin.Context, err error) {
+	if errors.Is(err, usecasemail.ErrMicrosoftNotLinked) {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "MICROSOFT_NOT_LINKED"})
+		return
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 }
 
 func redirectMicrosoftResult(c *gin.Context, status, reason string) {

@@ -46,6 +46,33 @@ func TestParseSMBCUsageMail(t *testing.T) {
 			},
 		},
 		{
+			name: "Gmailから手動転送したメール",
+			body: `---------- Forwarded message ---------
+From: 三井住友カード <statement@vpass.ne.jp>
+Date: 2026年11月4日(水) 21:15
+Subject: ご利用のお知らせ【三井住友カード】
+To: <xxx@gmail.com>
+
+
+いつも三井住友カードをご利用頂きありがとうございます。
+
+◇利用日：2026/11/04 21:10
+◇利用先：ローソン
+◇利用取引：買物
+◇利用金額：648円
+`,
+			want: []SMBCUsage{
+				{Date: time.Date(2026, 11, 4, 0, 0, 0, 0, jst), Merchant: "ローソン", Amount: 648},
+			},
+		},
+		{
+			name: "引用記号付きで転送されたメール",
+			body: "> ◇利用日：2026/11/05 08:00\n> ◇利用先：カフェ\n> ◇利用金額：480円\n",
+			want: []SMBCUsage{
+				{Date: time.Date(2026, 11, 5, 0, 0, 0, 0, jst), Merchant: "カフェ", Amount: 480},
+			},
+		},
+		{
 			name: "利用内容がない",
 			body: "ご利用日から3日以内にお知らせします。",
 			want: nil,

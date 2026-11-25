@@ -47,13 +47,13 @@ func NewMailClient(httpClient *http.Client) *MailClient {
 	return &MailClient{httpClient: httpClient}
 }
 
-// ListMessagesFrom 指定送信元から [start, end) に受信したメールを全件取得する
-func (c *MailClient) ListMessagesFrom(ctx context.Context, sender string, start, end time.Time) ([]Message, error) {
+// ListMessages [start, end) に受信したメールを全件取得する
+// 手動転送されたメールは送信元が変わるため、送信元では絞り込まない
+func (c *MailClient) ListMessages(ctx context.Context, start, end time.Time) ([]Message, error) {
 	filter := fmt.Sprintf(
-		"receivedDateTime ge %s and receivedDateTime lt %s and from/emailAddress/address eq '%s'",
+		"receivedDateTime ge %s and receivedDateTime lt %s",
 		start.UTC().Format(time.RFC3339),
 		end.UTC().Format(time.RFC3339),
-		strings.ReplaceAll(sender, "'", "''"),
 	)
 	q := url.Values{}
 	q.Set("$filter", filter)

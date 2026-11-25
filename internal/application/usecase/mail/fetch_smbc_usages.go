@@ -21,24 +21,27 @@ import (
 // ErrMicrosoftNotLinked Microsoft未連携、またはリフレッシュトークン失効で再連携が必要
 var ErrMicrosoftNotLinked = errors.New("Microsoftアカウントが連携されていません。再連携してください")
 
-const smbcSubjectKeyword = "ご利用のお知らせ"
+const (
+	smbcSubjectKeyword = "ご利用のお知らせ"
+	// 他社カードも同じ件名を使うため本文でも判定する
+	smbcBodyKeyword = "三井住友カード"
+)
 
 // FetchSMBCUsagesUseCase 三井住友カード「ご利用のお知らせ」メールから支出候補を作る
 type FetchSMBCUsagesUseCase struct {
-	tokenRepo     repository.MicrosoftTokenRepository
-	oauthConfig   *oauth2.Config
-	senderAddress string
+	tokenRepo   repository.MicrosoftTokenRepository
+	oauthConfig *oauth2.Config
 }
 
 func NewFetchSMBCUsagesUseCase(
 	tokenRepo repository.MicrosoftTokenRepository,
 	oauthConfig *oauth2.Config,
-	senderAddress string,
 ) *FetchSMBCUsagesUseCase {
-	return &FetchSMBCUsagesUseCase{tokenRepo: tokenRepo, oauthConfig: oauthConfig, senderAddress: senderAddress}
+	return &FetchSMBCUsagesUseCase{tokenRepo: tokenRepo, oauthConfig: oauthConfig}
 }
 
 // Execute start〜end(両端含む, JST)に受信したメールを対象に支出候補を返す
+// 手動転送したメールの場合は「転送した日」が受信日になる点に注意
 func (uc *FetchSMBCUsagesUseCase) Execute(ctx context.Context, userID uuid.UUID, start, end time.Time) (*dto.OCRResult, error) {
 	httpClient, err := uc.graphHTTPClient(ctx, userID)
 	if err != nil {
@@ -48,7 +51,7 @@ func (uc *FetchSMBCUsagesUseCase) Execute(ctx context.Context, userID uuid.UUID,
 	from := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, jst)
 	to := time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, jst).AddDate(0, 0, 1)
 
-	messages, err := msgraph.NewMailClient(httpClient).ListMessagesFrom(ctx, uc.senderAddress, from, to)
+	messages, err := msgraph.NewMailClient(httpClient).ListMessages(ctx, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +61,11 @@ func (uc *FetchSMBCUsagesUseCase) Execute(ctx context.Context, userID uuid.UUID,
 		if !strings.Contains(msg.Subject, smbcSubjectKeyword) {
 			continue
 		}
-		for _, u := range ParseSMBCUsageMail(msg.TextBody()) {
+		body := msg.TextBody()
+		if !strings.Contains(body, smbcBodyKeyword) {
+			continue
+		}
+		for _, u := range ParseSMBCUsageMail(body) {
 			description := u.Merchant
 			if description == "" {
 				description = "三井住友カード利用"
@@ -74,6 +81,49 @@ func (uc *FetchSMBCUsagesUseCase) Execute(ctx context.Context, userID uuid.UUID,
 	sort.SliceStable(items, func(i, j int) bool { return items[i].ExpenseDate < items[j].ExpenseDate })
 
 	return &dto.OCRResult{Items: items}, nil
+}
+
+// DebugMail 解析確認用: パーサーに渡している本文と解析結果
+type DebugMail struct {
+	Subject          string    `json:"subject"`
+	ReceivedDateTime time.Time `json:"receivedDateTime"`
+	ContentType      string    `json:"contentType"`
+	HasBodyKeyword   bool      `json:"hasBodyKeyword"`
+	ParsedCount      int       `json:"parsedCount"`
+	TextBody         string    `json:"textBody"`
+}
+
+// Debug 件名に「ご利用のお知らせ」を含むメールの本文(テキスト化後)と解析件数を返す。
+// 本文の書式確認用の一時的な機能。
+func (uc *FetchSMBCUsagesUseCase) Debug(ctx context.Context, userID uuid.UUID, start, end time.Time) ([]DebugMail, error) {
+	httpClient, err := uc.graphHTTPClient(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	from := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, jst)
+	to := time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, jst).AddDate(0, 0, 1)
+
+	messages, err := msgraph.NewMailClient(httpClient).ListMessages(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]DebugMail, 0)
+	for _, msg := range messages {
+		if !strings.Contains(msg.Subject, smbcSubjectKeyword) {
+			continue
+		}
+		body := msg.TextBody()
+		result = append(result, DebugMail{
+			Subject:          msg.Subject,
+			ReceivedDateTime: msg.ReceivedDateTime,
+			ContentType:      msg.Body.ContentType,
+			HasBodyKeyword:   strings.Contains(body, smbcBodyKeyword),
+			ParsedCount:      len(ParseSMBCUsageMail(body)),
+			TextBody:         body,
+		})
+	}
+	return result, nil
 }
 
 // graphHTTPClient 保存済みリフレッシュトークンからアクセストークンを取得し、

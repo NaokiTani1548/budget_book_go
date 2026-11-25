@@ -62,7 +62,8 @@ func ParseSMBCUsageMail(body string) []SMBCUsage {
 	}
 
 	for _, raw := range strings.Split(text, "\n") {
-		line := strings.TrimSpace(raw)
+		// 転送・返信で付く引用記号 ">" を除去
+		line := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(raw), ">"))
 		if line == "" {
 			continue
 		}

@@ -70,7 +70,7 @@ func main() {
     analyzeReceiptUC := usecaseocr.NewAnalyzeReceiptUseCase(geminiKey)
 	microsoftOAuthConfig := config.NewMicrosoftOAuthConfig()
 	microsoftLinkUC := usecasemail.NewMicrosoftLinkUseCase(microsoftTokenRepo, microsoftOAuthConfig, jwtSecret)
-	fetchSMBCUsagesUC := usecasemail.NewFetchSMBCUsagesUseCase(microsoftTokenRepo, microsoftOAuthConfig, config.GetSMBCSenderAddress())
+	fetchSMBCUsagesUC := usecasemail.NewFetchSMBCUsagesUseCase(microsoftTokenRepo, microsoftOAuthConfig)
 
 
 
@@ -180,6 +180,7 @@ api := r.Group("/api")
         }
 		protected.GET("/microsoft/auth/url", mailHandler.GetMicrosoftAuthURL)
 		protected.GET("/mail/smbc-usages", mailHandler.GetSMBCUsages)
+		protected.GET("/mail/smbc-usages/debug", mailHandler.DebugSMBCUsages) // 一時的な確認用
 	}
 }
 
