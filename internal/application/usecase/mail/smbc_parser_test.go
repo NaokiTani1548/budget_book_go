@@ -12,6 +12,31 @@ func TestParseSMBCUsageMail(t *testing.T) {
 		want []SMBCUsage
 	}{
 		{
+			name: "現行書式・Gmailから会話ごと転送(2件)",
+			body: "\r\nForwarded Conversation\r\nSubject: ご利用のお知らせ【三井住友カード】\r\n------------------------\r\n\r\n" +
+				"From: 三井住友カード <statement@vpass.ne.jp<mailto:statement@vpass.ne.jp>>\r\nDate: 2026年11月22日(日) 16:39\r\n\r\n" +
+				"[https://www.smbc-card.com/vpass_mail/common/header_01_logo.png]<https://www.smbc-card.com/index.jsp>\r\n\r\n" +
+				"テスト 様\r\n\r\nいつも三井住友カードをご利用いただきありがとうございます。\r\n" +
+				"Ｏｌｉｖｅ／クレジットについてカードの利用内容をお知らせします。\r\n\r\nご利用内容\r\n\r\n\r\n" +
+				"ご利用日時：2026/11/22 16:37\r\nUMIE MOSAIC（買物） 2,968円\r\n\r\n\r\n" +
+				"本メールはカードご利用の承認照会に基づく通知であり、カードのご利用及びご請求を確定するものではございません。\r\n" +
+				"※       携帯電話や公共料金などの継続的なご利用（注） 及び ETCやPiTaPa等、一部の電子マネー利用については通知されません。\r\n" +
+				"----------\r\nFrom: 三井住友カード <statement@vpass.ne.jp>\r\nDate: 2026年11月22日(日) 17:10\r\n\r\n" +
+				"ご利用内容\r\n\r\n\r\nご利用日時：2026/11/22 17:09\r\n" +
+				"Ｈ＆Ｍ神戸ハ－バ－ランドＵｍｉｅ／ＮＦＣ（買物）        9,523円\r\n\r\n",
+			want: []SMBCUsage{
+				{Date: time.Date(2026, 11, 22, 0, 0, 0, 0, jst), Merchant: "UMIE MOSAIC", Amount: 2968},
+				{Date: time.Date(2026, 11, 22, 0, 0, 0, 0, jst), Merchant: "H&M神戸ハ-バ-ランドUmie/NFC", Amount: 9523},
+			},
+		},
+		{
+			name: "現行書式・店名に括弧を含む",
+			body: "ご利用日時：2026/11/23 12:00\nカフェ(本店)（買物） 1,200円\n",
+			want: []SMBCUsage{
+				{Date: time.Date(2026, 11, 23, 0, 0, 0, 0, jst), Merchant: "カフェ(本店)", Amount: 1200},
+			},
+		},
+		{
 			name: "コロン区切り・1件",
 			body: `山田太郎　様
 
