@@ -83,26 +83,6 @@ func (h *MailHandler) GetSMBCUsages(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// GET /api/mail/smbc-usages/debug?start=2026-11-01&end=2026-11-30  (要JWT)
-// 一時的な確認用: パーサーに渡している本文と解析件数を返す
-func (h *MailHandler) DebugSMBCUsages(c *gin.Context) {
-	userID, err := extractUserID(c)
-	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "ユーザーIDが取得できません"})
-		return
-	}
-	start, end, ok := parseMailRange(c)
-	if !ok {
-		return
-	}
-	result, err := h.fetchUC.Debug(c.Request.Context(), userID, start, end)
-	if err != nil {
-		respondMailError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"mails": result})
-}
-
 func parseMailRange(c *gin.Context) (time.Time, time.Time, bool) {
 	start, err := time.Parse("2006-01-02", c.Query("start"))
 	if err != nil {

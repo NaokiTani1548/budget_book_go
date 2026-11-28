@@ -83,49 +83,6 @@ func (uc *FetchSMBCUsagesUseCase) Execute(ctx context.Context, userID uuid.UUID,
 	return &dto.OCRResult{Items: items}, nil
 }
 
-// DebugMail 解析確認用: パーサーに渡している本文と解析結果
-type DebugMail struct {
-	Subject          string    `json:"subject"`
-	ReceivedDateTime time.Time `json:"receivedDateTime"`
-	ContentType      string    `json:"contentType"`
-	HasBodyKeyword   bool      `json:"hasBodyKeyword"`
-	ParsedCount      int       `json:"parsedCount"`
-	TextBody         string    `json:"textBody"`
-}
-
-// Debug 件名に「ご利用のお知らせ」を含むメールの本文(テキスト化後)と解析件数を返す。
-// 本文の書式確認用の一時的な機能。
-func (uc *FetchSMBCUsagesUseCase) Debug(ctx context.Context, userID uuid.UUID, start, end time.Time) ([]DebugMail, error) {
-	httpClient, err := uc.graphHTTPClient(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	from := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, jst)
-	to := time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, jst).AddDate(0, 0, 1)
-
-	messages, err := msgraph.NewMailClient(httpClient).ListMessages(ctx, from, to)
-	if err != nil {
-		return nil, err
-	}
-
-	result := make([]DebugMail, 0)
-	for _, msg := range messages {
-		if !strings.Contains(msg.Subject, smbcSubjectKeyword) {
-			continue
-		}
-		body := msg.TextBody()
-		result = append(result, DebugMail{
-			Subject:          msg.Subject,
-			ReceivedDateTime: msg.ReceivedDateTime,
-			ContentType:      msg.Body.ContentType,
-			HasBodyKeyword:   strings.Contains(body, smbcBodyKeyword),
-			ParsedCount:      len(ParseSMBCUsageMail(body)),
-			TextBody:         body,
-		})
-	}
-	return result, nil
-}
-
 // graphHTTPClient 保存済みリフレッシュトークンからアクセストークンを取得し、
 // Graph API呼び出し用のHTTPクライアントを返す
 func (uc *FetchSMBCUsagesUseCase) graphHTTPClient(ctx context.Context, userID uuid.UUID) (*http.Client, error) {
